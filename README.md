@@ -1,35 +1,31 @@
 # watch_run
 
-Simple helper for watching file changes and running a command automatically in Nushell.
+Wrapper for `watch`:
+ - Watches glob matched files for Write events and runs the closure in the current directory
+ - Optionally clears terminal before each run
+ - Prints errors and continues watching
 
 ---
 
 ## Install
 
-1. Add the following function to your `config.nu`
-2. Reload with `source $nu.config-path`
+1. Add the following function to your `config.nu`:
 
 ```nu
-# Usage:
-#   watch_run --glob <pattern> --cmd <command>
-#
-# Example (Rust):
-#   watch_run --glob '**/*.rs' --cmd 'rustc test.rs && test.exe'
-#
-# Notes:
-#   - Only triggers on Write events.
-#   - Recursively watches from the current directory down.
+#Example:
+#  > watch_run '**/*.rs' { rustc test.rs; test.exe }
 def watch_run [
-  --glob: string
-  --cmd: string
+  glob: string,
+  cmd: closure,
+  --clear # Clear the terminal before running the command
 ] {
-  let is_windows = (sys host | get name | str starts-with "Windows")
-  watch . -d 1000 --glob=$glob { |op, path|
+  watch . --debounce-ms 1000 --glob=$glob { |op, path, new_path|
     if $op != "Write" { return }
+    if $clear { clear }
     print $"🔁 ($op) - ($path)(char nl)"
-    do -i {
-      if $is_windows { ^cmd /c $cmd } else { ^sh -c $cmd }
-    }
+    try { do $cmd } catch { |err| print $err.rendered }
   }
 }
 ```
+
+2. Reload with `source $nu.config-path` or restart shell
